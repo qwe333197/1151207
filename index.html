@@ -221,7 +221,7 @@
       border-color: var(--forest-deep);
     }
 
-    #count, #mapCount {
+    #count {
       margin: 14px 0 12px;
       font-size: 0.92rem;
       color: var(--forest-muted);
@@ -315,22 +315,21 @@
     }
 
     /* 地圖區塊 */
+    .map-toolbar {
+      margin-bottom: 12px;
+    }
+
     #fitMap {
-      margin-bottom: 14px;
+      margin: 0;
     }
 
     #researchMap {
-      height: 430px;
+      position: relative;
+      height: 440px;
       border-radius: 14px;
       border: 1px solid var(--forest-border);
       background: var(--forest-mint);
       overflow: hidden;
-    }
-
-    #mapStatus {
-      margin-top: 10px;
-      font-size: 0.88rem;
-      color: var(--forest-muted);
     }
 
     #keyStatus {
@@ -345,6 +344,7 @@
       header { padding: 26px 22px; border-radius: 16px; }
       section { padding: 18px 16px; border-radius: 14px; }
       .topbar-inner { padding: 10px 14px; }
+      #researchMap { height: 360px; }
     }
   </style>
 </head>
@@ -419,11 +419,10 @@
 
     <section>
       <h2>研究地圖</h2>
-      <p>預設使用內政部國土測繪中心臺灣通用電子地圖，可切換等高線及 OpenStreetMap。</p>
-      <p id="mapCount"></p>
-      <button id="fitMap">顯示全部篩選位置</button>
+      <div class="map-toolbar">
+        <button id="fitMap" type="button">顯示全部篩選位置</button>
+      </div>
       <div id="researchMap"></div>
-      <p id="mapStatus" role="status">地圖載入中。</p>
     </section>
 
     <section>
@@ -461,7 +460,7 @@
   </script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    (()=>{const status=document.getElementById('mapStatus');if(!window.L){status.textContent='地圖元件載入失敗，請確認網路連線。';return;}const map=L.map('researchMap').setView([23.7,120.95],7);const nlsc=code=>L.tileLayer('https://wmts.nlsc.gov.tw/wmts/'+code+'/default/EPSG:3857/{z}/{y}/{x}',{maxZoom:19,attribution:'圖資：內政部國土測繪中心'});const base=nlsc('EMAP'), contours=nlsc('EMAP5'), osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});const note='標記為未核實的概略研究區域，非集合地點或導航座標。';for(const layer of [base,contours,osm]){layer.on('tileerror',()=>{if(map.hasLayer(layer))status.textContent='部分圖磚載入失敗，可切換底圖或稍後重試。'+note});layer.on('tileload',()=>{if(map.hasLayer(layer))status.textContent=note});}base.addTo(map);L.control.layers({'臺灣通用電子地圖':base,'臺灣通用電子地圖（等高線）':contours,'OpenStreetMap':osm},null,{collapsed:false}).addTo(map);L.control.scale({imperial:false}).addTo(map);const group=L.layerGroup().addTo(map);let markers={};window.syncActivityMap=()=>{group.clearLayers();markers={};for(const d of shown){if(d.latitude===null)continue;const m=L.circleMarker([d.latitude,d.longitude],{radius:9,color:'#144234',fillColor:'#2F8A68',fillOpacity:.85}).addTo(group);const el=document.createElement('div');for(const v of [d.name,d.location+'（概略區域）',d.start||'日期待補',d.type,'非集合地點；座標未核實']){const p=document.createElement('div');p.textContent=v;el.append(p);}m.bindPopup(el);markers[d.id]=m;}document.getElementById('mapCount').textContent=`顯示 ${Object.keys(markers).length} 個概略區域；${shown.length-Object.keys(markers).length} 筆位置待補`;};window.focusActivity=id=>{const m=markers[id];if(!m)return;document.getElementById('researchMap').scrollIntoView({behavior:'smooth',block:'center'});map.setView(m.getLatLng(),11);m.openPopup();};document.getElementById('fitMap').onclick=()=>{const ms=Object.values(markers);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())),{padding:[30,30],maxZoom:11});};window.syncActivityMap();})();
+    (()=>{if(!window.L)return;const map=L.map('researchMap').setView([23.7,120.95],7);const nlsc=code=>L.tileLayer('https://wmts.nlsc.gov.tw/wmts/'+code+'/default/EPSG:3857/{z}/{y}/{x}',{maxZoom:19,attribution:'圖資：內政部國土測繪中心'});const base=nlsc('EMAP'), contours=nlsc('EMAP5'), osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});base.addTo(map);L.control.layers({'臺灣通用電子地圖':base,'臺灣通用電子地圖（等高線）':contours,'OpenStreetMap':osm},null,{collapsed:false}).addTo(map);L.control.scale({imperial:false}).addTo(map);const group=L.layerGroup().addTo(map);let markers={};window.syncActivityMap=()=>{group.clearLayers();markers={};for(const d of shown){if(d.latitude===null)continue;const m=L.circleMarker([d.latitude,d.longitude],{radius:9,color:'#144234',fillColor:'#2F8A68',fillOpacity:.85}).addTo(group);const el=document.createElement('div');for(const v of [d.name,d.location+'（概略區域）',d.start||'日期待補',d.type,'非集合地點；座標未核實']){const p=document.createElement('div');p.textContent=v;el.append(p);}m.bindPopup(el);markers[d.id]=m;}};window.focusActivity=id=>{const m=markers[id];if(!m)return;document.getElementById('researchMap').scrollIntoView({behavior:'smooth',block:'center'});map.setView(m.getLatLng(),11);m.openPopup();};document.getElementById('fitMap').onclick=()=>{const ms=Object.values(markers);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())),{padding:[30,30],maxZoom:11});};window.syncActivityMap();})();
   </script>
   <script>
     (()=>{const field=document.getElementById('apiKey'), status=document.getElementById('keyStatus'), storageKey='hiking.publicApiKey';try{field.value=localStorage.getItem(storageKey)||'';status.textContent=field.value?'已載入本機設定':'尚未設定';}catch(e){status.textContent='瀏覽器不允許本機儲存';}document.getElementById('saveKey').onclick=()=>{try{const v=field.value.trim();if(!v){status.textContent='請先輸入金鑰';return;}localStorage.setItem(storageKey,v);status.textContent='已儲存至此瀏覽器';}catch(e){status.textContent='儲存失敗：瀏覽器限制';}};document.getElementById('clearKey').onclick=()=>{field.value='';try{localStorage.removeItem(storageKey);status.textContent='已清除本機設定';}catch(e){status.textContent='無法存取本機儲存';}};document.getElementById('toggleKey').onclick=e=>{field.type=field.type==='password'?'text':'password';e.target.textContent=field.type==='password'?'顯示':'隱藏';};})();

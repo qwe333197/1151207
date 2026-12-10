@@ -1,5 +1,470 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台灣登山活動研究資料庫</title><style>body{font:16px system-ui,sans-serif;background:#f1f5f2;color:#183b30;margin:0}main{max-width:1200px;margin:auto;padding:32px}header{background:#174c3c;color:white;padding:32px;border-radius:18px}h1{margin:0}section{background:white;padding:20px;margin:20px 0;border-radius:14px}input,select,button{font:inherit;padding:10px;border:1px solid #b7c9bf;border-radius:8px;background:white}button{cursor:pointer} .filters{display:flex;gap:10px;flex-wrap:wrap}input{flex:1;min-width:180px}table{border-collapse:collapse;width:100%;min-width:850px}td,th{text-align:left;padding:12px;border-bottom:1px solid #dce7df}th{background:#e6efe9}a{color:#17654d}.scroll{overflow:auto}small{color:#52685e}.stats{display:flex;gap:30px;flex-wrap:wrap}.stats b{font-size:28px;display:block}#researchMap{height:420px;border-radius:10px;background:#e6efe9}#mapStatus{font-size:14px;color:#52685e}</style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><main><header><small style="color:#c9e7d7">RESEARCH / 2026-12-07</small><h1>台灣登山活動研究資料庫</h1><p>步道健行・自然觀察・山林教育｜公開資料快照</p></header><section class="stats" id="stats"></section><section><div class="filters"><input id="q" placeholder="搜尋活動、縣市、主辦單位"><select id="county"><option value="">全部縣市</option></select><select id="type"><option value="">全部類型</option></select><select id="period"><option value="">全部日期</option><option value="future">尚未結束（以蒐集日計）</option><option value="past">歷史活動</option><option value="unknown">日期待補</option></select><button id="reset">重設</button><button id="export">匯出 JSON</button></div><p id="count"></p><div class="scroll"><table><thead><tr><th>活動名稱</th><th>開始／結束</th><th>縣市</th><th>類型</th><th>主辦／發布單位</th><th>費用</th><th>報名狀態</th><th>缺漏</th><th>來源</th><th>地圖位置</th></tr></thead><tbody id="rows"></tbody></table></div></section><section><h2>API Key 設定</h2><p>供研究用公開前端 API 金鑰設定；目前地圖不需要金鑰。</p><div class="filters"><input id="apiKey" type="password" autocomplete="off" placeholder="輸入可公開的前端 API Key" aria-label="API Key"><button id="toggleKey">顯示</button><button id="saveKey">儲存</button><button id="clearKey">清除</button></div><p id="keyStatus" role="status"></p><small>金鑰儲存在此瀏覽器 localStorage，並非加密保管。請勿輸入私人或具付費權限的秘密金鑰；本欄位不會自動傳送金鑰至任何 API。</small></section><section><h2>研究地圖</h2><p>預設使用內政部國土測繪中心臺灣通用電子地圖，可切換等高線及 OpenStreetMap。</p><p id="mapCount"></p><button id="fitMap">顯示全部篩選位置</button><div id="researchMap"></div><p id="mapStatus" role="status">地圖載入中。</p></section><section><h2>研究方法與限制</h2><p>以公開頁面為單一來源，未交叉驗證。空值以 null 表示，未取得的活動資訊保留空值；地圖另以未核實的概略區域供研究展示。僅收錄一般步道及自然教育活動；非完整全台名錄。報名狀態非即時，活動是否適合個人須另由主辦單位及可信任成人確認。</p><p>資料欄位：id、name、start、end、county、type、organizer、fee、status、source、latitude、longitude、location、locationAccuracy、coordinateSource。資料快照日期：2026-12-07。</p></section></main><script>
-const s='https://eventgo.tw/event/fa426211-2c4c-4f2e-a410-5e061408d2b9',n='https://www.taiwan.nps.gov.tw/home/zh-tw.html';const raw=[['瓦磘溝畔話雙和','2026-11-08','2026-11-08','新北市','步道解說','自然步道協會',null,null,s],['象山自然觀察','2026-11-14','2026-11-14','臺北市','步道解說','自然步道協會',null,null,s],['丹鳳山步道地質解說','2026-11-21','2026-11-21','臺北市','步道解說','自然步道協會',null,null,s],['和美山步道秋遊','2026-11-22','2026-11-22','新北市','步道解說','自然步道協會',null,null,s],['內溝溪生態園區','2026-12-05','2026-12-05','臺北市','生態導覽','自然步道協會',null,null,s],['文山森林公園','2026-12-19','2026-12-19','臺北市','步道解說','自然步道協會',null,null,s],['富陽自然生態公園導覽','2026-12-13','2026-12-13','臺北市','生態導覽','荒野保護協會台北分會',0,'來源稱開放報名，未即時確認','https://omniperks.com.tw/perk/57301'],['自然觀察導覽解說（四場）','2026-12-05','2026-12-26',null,'生態導覽','國家公園主題網（發布）',null,null,n],['壽山野望自然影展',null,null,'高雄市','山林教育','國家公園主題網（發布）',null,null,n],['太平山野望影展',null,null,'宜蘭縣','山林教育','太平山國家森林遊樂區（發布）',0,'免報名','https://tps.forest.gov.tw/TPSWeb/wSite/lp?ctNode=252']];const data=raw.map((r,i)=>Object.fromEntries(['id','name','start','end','county','type','organizer','fee','status','source'].map((k,j)=>[k,j===0?i+1:r[j-1]])));const locations={1:[25.00,121.51,'瓦磘溝周邊'],2:[25.027,121.576,'象山區域'],3:[25.137,121.51,'丹鳳山區域'],4:[24.955,121.532,'和美山區域'],5:[25.09,121.62,'內溝溪區域'],6:[25.005,121.555,'文山森林公園周邊'],7:[25.019,121.557,'富陽自然生態公園周邊'],9:[22.65,120.27,'壽山區域'],10:[24.50,121.53,'太平山區域']};for(const d of data){const loc=locations[d.id];Object.assign(d,{latitude:loc?.[0]??null,longitude:loc?.[1]??null,location:loc?.[2]??null,locationAccuracy:loc?'概略區域（未核實）':'待補',coordinateSource:loc?'依活動名稱推定區域，非官方座標':null});}const $=id=>document.getElementById(id);const today='2026-12-07';for(const k of ['county','type'])for(const v of [...new Set(data.map(d=>d[k]||'待補'))].sort())$(k).add(new Option(v,v));const missing=d=>['start','end','county','fee','status','latitude','longitude'].filter(k=>d[k]===null);$('stats').innerHTML=`<div><b>${data.length}</b>活動紀錄</div><div><b>${new Set(data.map(d=>d.source)).size}</b>來源頁面</div><div><b>${data.filter(d=>missing(d).length).length}</b>待補紀錄</div>`;let shown=[];function render(){shown=data.filter(d=>JSON.stringify(d).toLowerCase().includes($('q').value.toLowerCase())&&['county','type'].every(k=>!$(k).value||$(k).value===(d[k]||'待補'))&&(!$('period').value||($('period').value==='unknown'?!d.end:$('period').value==='future'?d.end&&d.end>=today:d.end&&d.end<today)));$('count').textContent=`顯示 ${shown.length} / ${data.length} 筆`;$('rows').replaceChildren();for(const d of shown){const tr=document.createElement('tr');for(const v of [d.name,`${d.start||'待補'} / ${d.end||'待補'}`,d.county,d.type,d.organizer,d.fee===null?null:d.fee===0?'免費':d.fee,d.status,missing(d).map(k=>({start:'開始日',end:'結束日',county:'縣市',fee:'費用',status:'報名狀態',latitude:'緯度',longitude:'經度'})[k]).join('、')||'無']){const td=tr.insertCell();td.textContent=v??'待補'}const a=document.createElement('a');a.href=d.source;a.textContent='來源頁';a.target='_blank';a.rel='noopener';tr.insertCell().append(a);const locCell=tr.insertCell();locCell.textContent=d.location?d.location+'（概略）':'待補';if(d.latitude!==null){const b=document.createElement('button');b.textContent='地圖定位';b.onclick=()=>window.focusActivity?.(d.id);locCell.append(document.createElement('br'),b);const name=document.createElement('button');name.textContent=d.name;name.onclick=b.onclick;tr.cells[0].replaceChildren(name);} $('rows').append(tr)}window.syncActivityMap?.();}for(const k of ['q','county','type','period'])$(k).addEventListener('input',render);$('reset').onclick=()=>{for(const k of ['q','county','type','period'])$(k).value='';render()};$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(shown,null,2)],{type:'application/json'}));a.download='hiking_events.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};render();</script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-(()=>{const status=document.getElementById('mapStatus');if(!window.L){status.textContent='地圖元件載入失敗，請確認網路連線。';return;}const map=L.map('researchMap').setView([23.7,120.95],7);const nlsc=code=>L.tileLayer('https://wmts.nlsc.gov.tw/wmts/'+code+'/default/EPSG:3857/{z}/{y}/{x}',{maxZoom:19,attribution:'圖資：內政部國土測繪中心'});const base=nlsc('EMAP'), contours=nlsc('EMAP5'), osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});const note='標記為未核實的概略研究區域，非集合地點或導航座標。';for(const layer of [base,contours,osm]){layer.on('tileerror',()=>{if(map.hasLayer(layer))status.textContent='部分圖磚載入失敗，可切換底圖或稍後重試。'+note});layer.on('tileload',()=>{if(map.hasLayer(layer))status.textContent=note});}base.addTo(map);L.control.layers({'臺灣通用電子地圖':base,'臺灣通用電子地圖（等高線）':contours,'OpenStreetMap':osm},null,{collapsed:false}).addTo(map);L.control.scale({imperial:false}).addTo(map);const group=L.layerGroup().addTo(map);let markers={};window.syncActivityMap=()=>{group.clearLayers();markers={};for(const d of shown){if(d.latitude===null)continue;const m=L.circleMarker([d.latitude,d.longitude],{radius:9,color:'#17654d',fillColor:'#38a879',fillOpacity:.8}).addTo(group);const el=document.createElement('div');for(const v of [d.name,d.location+'（概略區域）',d.start||'日期待補',d.type,'非集合地點；座標未核實']){const p=document.createElement('div');p.textContent=v;el.append(p);}m.bindPopup(el);markers[d.id]=m;}document.getElementById('mapCount').textContent=`顯示 ${Object.keys(markers).length} 個概略區域；${shown.length-Object.keys(markers).length} 筆位置待補`;};window.focusActivity=id=>{const m=markers[id];if(!m)return;document.getElementById('researchMap').scrollIntoView({behavior:'smooth',block:'center'});map.setView(m.getLatLng(),11);m.openPopup();};document.getElementById('fitMap').onclick=()=>{const ms=Object.values(markers);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())),{padding:[30,30],maxZoom:11});};window.syncActivityMap();})();
-</script></html>
-<script>(()=>{const field=document.getElementById('apiKey'), status=document.getElementById('keyStatus'), storageKey='hiking.publicApiKey';try{field.value=localStorage.getItem(storageKey)||'';status.textContent=field.value?'已載入本機設定':'尚未設定';}catch(e){status.textContent='瀏覽器不允許本機儲存';}document.getElementById('saveKey').onclick=()=>{try{const v=field.value.trim();if(!v){status.textContent='請先輸入金鑰';return;}localStorage.setItem(storageKey,v);status.textContent='已儲存至此瀏覽器';}catch(e){status.textContent='儲存失敗：瀏覽器限制';}};document.getElementById('clearKey').onclick=()=>{field.value='';try{localStorage.removeItem(storageKey);status.textContent='已清除本機設定';}catch(e){status.textContent='無法存取本機儲存';}};document.getElementById('toggleKey').onclick=e=>{field.type=field.type==='password'?'text':'password';e.target.textContent=field.type==='password'?'顯示':'隱藏';};})();</script>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>台灣登山活動研究資料庫</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --forest-bg: #F2F6F3;
+      --forest-surface: #FFFFFF;
+      --forest-tint: #F7FAF8;
+      --forest-deep: #144234;
+      --forest-moss: #246A52;
+      --forest-leaf: #2F8A68;
+      --forest-mint: #E4EFE9;
+      --forest-border: #CFE0D6;
+      --forest-text: #173329;
+      --forest-muted: #556E64;
+      --forest-shadow: 0 8px 24px -10px rgba(20, 66, 52, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font: 16px/1.75 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background: var(--forest-bg);
+      color: var(--forest-text);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 頂部森系導覽列與返回上一頁按鈕 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: rgba(242, 246, 243, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--forest-border);
+    }
+
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--forest-border);
+      background: var(--forest-surface);
+      color: var(--forest-deep);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(20, 66, 52, 0.05);
+      transition: all 0.2s ease;
+    }
+
+    .back-btn:hover {
+      background: var(--forest-deep);
+      color: #FFFFFF;
+      border-color: var(--forest-deep);
+      transform: translateX(-2px);
+    }
+
+    .topbar-note {
+      font-size: 0.85rem;
+      color: var(--forest-muted);
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 28px 24px 56px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #144234 0%, #246A52 60%, #348768 100%);
+      color: #FFFFFF;
+      padding: 36px 36px 34px;
+      border-radius: 20px;
+      box-shadow: 0 14px 30px -12px rgba(20, 66, 52, 0.22);
+    }
+
+    header small {
+      display: inline-block;
+      color: #D7EFE3;
+      letter-spacing: 0.14em;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 4px 0 8px;
+      font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+    }
+
+    header p {
+      margin: 0;
+      color: #E6F4EC;
+      font-size: 1rem;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.22rem;
+      color: var(--forest-deep);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h2::before {
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--forest-leaf);
+    }
+
+    section {
+      background: var(--forest-surface);
+      padding: 24px 26px;
+      margin: 22px 0;
+      border-radius: 16px;
+      border: 1px solid var(--forest-border);
+      box-shadow: var(--forest-shadow);
+    }
+
+    /* 統計摘要 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .stats > div {
+      background: var(--forest-tint);
+      border: 1px solid var(--forest-border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .stats b {
+      font-size: 2rem;
+      line-height: 1.2;
+      color: var(--forest-deep);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* 篩選與按鈕控制項 */
+    .filters {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input, select, button {
+      font: inherit;
+      padding: 10px 14px;
+      border: 1px solid var(--forest-border);
+      border-radius: 10px;
+      background: var(--forest-surface);
+      color: var(--forest-text);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--forest-leaf);
+      box-shadow: 0 0 0 3px rgba(47, 138, 104, 0.16);
+    }
+
+    input {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    button:hover {
+      background: var(--forest-mint);
+      border-color: var(--forest-moss);
+    }
+
+    #export, #fitMap, #saveKey {
+      background: var(--forest-moss);
+      color: #FFFFFF;
+      border-color: var(--forest-moss);
+    }
+
+    #export:hover, #fitMap:hover, #saveKey:hover {
+      background: var(--forest-deep);
+      border-color: var(--forest-deep);
+    }
+
+    #count, #mapCount {
+      margin: 14px 0 12px;
+      font-size: 0.92rem;
+      color: var(--forest-muted);
+      font-weight: 500;
+    }
+
+    /* 資料表格 */
+    .scroll {
+      overflow: auto;
+      border: 1px solid var(--forest-border);
+      border-radius: 12px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 850px;
+      background: var(--forest-surface);
+    }
+
+    td, th {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid #E5EFE9;
+      vertical-align: middle;
+      font-size: 0.94rem;
+    }
+
+    th {
+      background: var(--forest-mint);
+      color: var(--forest-deep);
+      font-weight: 700;
+      border-bottom: 1px solid var(--forest-border);
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #FAFDFB;
+    }
+
+    tbody tr:hover {
+      background: #EDF6F1;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    a {
+      color: var(--forest-moss);
+      font-weight: 500;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--forest-deep);
+    }
+
+    tbody button {
+      padding: 5px 10px;
+      font-size: 0.84rem;
+      border-radius: 8px;
+      background: var(--forest-tint);
+      color: var(--forest-deep);
+      border-color: var(--forest-border);
+      margin-top: 4px;
+    }
+
+    tbody td:first-child button {
+      background: transparent;
+      border: none;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+      color: var(--forest-deep);
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: rgba(36, 106, 82, 0.35);
+      text-underline-offset: 3px;
+    }
+
+    tbody td:first-child button:hover {
+      background: transparent;
+      color: var(--forest-leaf);
+      text-decoration-color: var(--forest-leaf);
+    }
+
+    small {
+      color: var(--forest-muted);
+      line-height: 1.6;
+    }
+
+    /* 地圖區塊 */
+    #fitMap {
+      margin-bottom: 14px;
+    }
+
+    #researchMap {
+      height: 430px;
+      border-radius: 14px;
+      border: 1px solid var(--forest-border);
+      background: var(--forest-mint);
+      overflow: hidden;
+    }
+
+    #mapStatus {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--forest-muted);
+    }
+
+    #keyStatus {
+      margin: 10px 0 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--forest-moss);
+    }
+
+    @media (max-width: 640px) {
+      main { padding: 18px 14px 44px; }
+      header { padding: 26px 22px; border-radius: 16px; }
+      section { padding: 18px 16px; border-radius: 14px; }
+      .topbar-inner { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="back-btn" onclick="goBackSafely()" aria-label="返回上一頁">
+        <span aria-hidden="true">←</span>
+        <span>返回上一頁</span>
+      </button>
+      <span class="topbar-note">台灣登山活動研究資料庫 · 山林森系檢視模式</span>
+    </div>
+  </div>
+
+  <main>
+    <header>
+      <small>RESEARCH / 2026-12-07</small>
+      <h1>台灣登山活動研究資料庫</h1>
+      <p>步道健行・自然觀察・山林教育｜公開資料快照</p>
+    </header>
+
+    <section class="stats" id="stats"></section>
+
+    <section>
+      <div class="filters">
+        <input id="q" placeholder="搜尋活動、縣市、主辦單位">
+        <select id="county"><option value="">全部縣市</option></select>
+        <select id="type"><option value="">全部類型</option></select>
+        <select id="period">
+          <option value="">全部日期</option>
+          <option value="future">尚未結束（以蒐集日計）</option>
+          <option value="past">歷史活動</option>
+          <option value="unknown">日期待補</option>
+        </select>
+        <button id="reset">重設</button>
+        <button id="export">匯出 JSON</button>
+      </div>
+      <p id="count"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>活動名稱</th>
+              <th>開始／結束</th>
+              <th>縣市</th>
+              <th>類型</th>
+              <th>主辦／發布單位</th>
+              <th>費用</th>
+              <th>報名狀態</th>
+              <th>缺漏</th>
+              <th>來源</th>
+              <th>地圖位置</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>API Key 設定</h2>
+      <p>供研究用公開前端 API 金鑰設定；目前地圖不需要金鑰。</p>
+      <div class="filters">
+        <input id="apiKey" type="password" autocomplete="off" placeholder="輸入可公開的前端 API Key" aria-label="API Key">
+        <button id="toggleKey">顯示</button>
+        <button id="saveKey">儲存</button>
+        <button id="clearKey">清除</button>
+      </div>
+      <p id="keyStatus" role="status"></p>
+      <small>金鑰儲存在此瀏覽器 localStorage，並非加密保管。請勿輸入私人或具付費權限的秘密金鑰；本欄位不會自動傳送金鑰至任何 API。</small>
+    </section>
+
+    <section>
+      <h2>研究地圖</h2>
+      <p>預設使用內政部國土測繪中心臺灣通用電子地圖，可切換等高線及 OpenStreetMap。</p>
+      <p id="mapCount"></p>
+      <button id="fitMap">顯示全部篩選位置</button>
+      <div id="researchMap"></div>
+      <p id="mapStatus" role="status">地圖載入中。</p>
+    </section>
+
+    <section>
+      <h2>研究方法與限制</h2>
+      <p>以公開頁面為單一來源，未交叉驗證。空值以 null 表示，未取得的活動資訊保留空值；地圖另以未核實的概略區域供研究展示。僅收錄一般步道及自然教育活動；非完整全台名錄。報名狀態非即時，活動是否適合個人須另由主辦單位及可信任成人確認。</p>
+      <p>資料欄位：id、name、start、end、county、type、organizer、fee、status、source、latitude、longitude、location、locationAccuracy、coordinateSource。資料快照日期：2026-12-07。</p>
+    </section>
+  </main>
+
+  <script>
+    function goBackSafely() {
+      if (window.history.length > 1 && document.referrer.includes('qwe333197.github.io')) {
+        window.history.back();
+      } else {
+        window.location.href = 'https://qwe333197.github.io/1151210/index.html#projects';
+      }
+    }
+
+    const s='https://eventgo.tw/event/fa426211-2c4c-4f2e-a410-5e061408d2b9',n='https://www.taiwan.nps.gov.tw/home/zh-tw.html';
+    const raw=[['瓦磘溝畔話雙和','2026-11-08','2026-11-08','新北市','步道解說','自然步道協會',null,null,s],['象山自然觀察','2026-11-14','2026-11-14','臺北市','步道解說','自然步道協會',null,null,s],['丹鳳山步道地質解說','2026-11-21','2026-11-21','臺北市','步道解說','自然步道協會',null,null,s],['和美山步道秋遊','2026-11-22','2026-11-22','新北市','步道解說','自然步道協會',null,null,s],['內溝溪生態園區','2026-12-05','2026-12-05','臺北市','生態導覽','自然步道協會',null,null,s],['文山森林公園','2026-12-19','2026-12-19','臺北市','步道解說','自然步道協會',null,null,s],['富陽自然生態公園導覽','2026-12-13','2026-12-13','臺北市','生態導覽','荒野保護協會台北分會',0,'來源稱開放報名，未即時確認','https://omniperks.com.tw/perk/57301'],['自然觀察導覽解說（四場）','2026-12-05','2026-12-26',null,'生態導覽','國家公園主題網（發布）',null,null,n],['壽山野望自然影展',null,null,'高雄市','山林教育','國家公園主題網（發布）',null,null,n],['太平山野望影展',null,null,'宜蘭縣','山林教育','太平山國家森林遊樂區（發布）',0,'免報名','https://tps.forest.gov.tw/TPSWeb/wSite/lp?ctNode=252']];
+    const data=raw.map((r,i)=>Object.fromEntries(['id','name','start','end','county','type','organizer','fee','status','source'].map((k,j)=>[k,j===0?i+1:r[j-1]])));
+    const locations={1:[25.00,121.51,'瓦磘溝周邊'],2:[25.027,121.576,'象山區域'],3:[25.137,121.51,'丹鳳山區域'],4:[24.955,121.532,'和美山區域'],5:[25.09,121.62,'內溝溪區域'],6:[25.005,121.555,'文山森林公園周邊'],7:[25.019,121.557,'富陽自然生態公園周邊'],9:[22.65,120.27,'壽山區域'],10:[24.50,121.53,'太平山區域']};
+    for(const d of data){const loc=locations[d.id];Object.assign(d,{latitude:loc?.[0]??null,longitude:loc?.[1]??null,location:loc?.[2]??null,locationAccuracy:loc?'概略區域（未核實）':'待補',coordinateSource:loc?'依活動名稱推定區域，非官方座標':null});}
+    const $=id=>document.getElementById(id);
+    const today='2026-12-07';
+    for(const k of ['county','type'])for(const v of [...new Set(data.map(d=>d[k]||'待補'))].sort())$(k).add(new Option(v,v));
+    const missing=d=>['start','end','county','fee','status','latitude','longitude'].filter(k=>d[k]===null);
+    $('stats').innerHTML=`<div><b>${data.length}</b>活動紀錄</div><div><b>${new Set(data.map(d=>d.source)).size}</b>來源頁面</div><div><b>${data.filter(d=>missing(d).length).length}</b>待補紀錄</div>`;
+    let shown=[];
+    function render(){shown=data.filter(d=>JSON.stringify(d).toLowerCase().includes($('q').value.toLowerCase())&&['county','type'].every(k=>!$(k).value||$(k).value===(d[k]||'待補'))&&(!$('period').value||($('period').value==='unknown'?!d.end:$('period').value==='future'?d.end&&d.end>=today:d.end&&d.end<today)));$('count').textContent=`顯示 ${shown.length} / ${data.length} 筆`;$('rows').replaceChildren();for(const d of shown){const tr=document.createElement('tr');for(const v of [d.name,`${d.start||'待補'} / ${d.end||'待補'}`,d.county,d.type,d.organizer,d.fee===null?null:d.fee===0?'免費':d.fee,d.status,missing(d).map(k=>({start:'開始日',end:'結束日',county:'縣市',fee:'費用',status:'報名狀態',latitude:'緯度',longitude:'經度'})[k]).join('、')||'無']){const td=tr.insertCell();td.textContent=v??'待補'}const a=document.createElement('a');a.href=d.source;a.textContent='來源頁';a.target='_blank';a.rel='noopener';tr.insertCell().append(a);const locCell=tr.insertCell();locCell.textContent=d.location?d.location+'（概略）':'待補';if(d.latitude!==null){const b=document.createElement('button');b.textContent='地圖定位';b.onclick=()=>window.focusActivity?.(d.id);locCell.append(document.createElement('br'),b);const name=document.createElement('button');name.textContent=d.name;name.onclick=b.onclick;tr.cells[0].replaceChildren(name);} $('rows').append(tr)}window.syncActivityMap?.();}
+    for(const k of ['q','county','type','period'])$(k).addEventListener('input',render);
+    $('reset').onclick=()=>{for(const k of ['q','county','type','period'])$(k).value='';render()};
+    $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(shown,null,2)],{type:'application/json'}));a.download='hiking_events.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+    render();
+  </script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (()=>{const status=document.getElementById('mapStatus');if(!window.L){status.textContent='地圖元件載入失敗，請確認網路連線。';return;}const map=L.map('researchMap').setView([23.7,120.95],7);const nlsc=code=>L.tileLayer('https://wmts.nlsc.gov.tw/wmts/'+code+'/default/EPSG:3857/{z}/{y}/{x}',{maxZoom:19,attribution:'圖資：內政部國土測繪中心'});const base=nlsc('EMAP'), contours=nlsc('EMAP5'), osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});const note='標記為未核實的概略研究區域，非集合地點或導航座標。';for(const layer of [base,contours,osm]){layer.on('tileerror',()=>{if(map.hasLayer(layer))status.textContent='部分圖磚載入失敗，可切換底圖或稍後重試。'+note});layer.on('tileload',()=>{if(map.hasLayer(layer))status.textContent=note});}base.addTo(map);L.control.layers({'臺灣通用電子地圖':base,'臺灣通用電子地圖（等高線）':contours,'OpenStreetMap':osm},null,{collapsed:false}).addTo(map);L.control.scale({imperial:false}).addTo(map);const group=L.layerGroup().addTo(map);let markers={};window.syncActivityMap=()=>{group.clearLayers();markers={};for(const d of shown){if(d.latitude===null)continue;const m=L.circleMarker([d.latitude,d.longitude],{radius:9,color:'#144234',fillColor:'#2F8A68',fillOpacity:.85}).addTo(group);const el=document.createElement('div');for(const v of [d.name,d.location+'（概略區域）',d.start||'日期待補',d.type,'非集合地點；座標未核實']){const p=document.createElement('div');p.textContent=v;el.append(p);}m.bindPopup(el);markers[d.id]=m;}document.getElementById('mapCount').textContent=`顯示 ${Object.keys(markers).length} 個概略區域；${shown.length-Object.keys(markers).length} 筆位置待補`;};window.focusActivity=id=>{const m=markers[id];if(!m)return;document.getElementById('researchMap').scrollIntoView({behavior:'smooth',block:'center'});map.setView(m.getLatLng(),11);m.openPopup();};document.getElementById('fitMap').onclick=()=>{const ms=Object.values(markers);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())),{padding:[30,30],maxZoom:11});};window.syncActivityMap();})();
+  </script>
+  <script>
+    (()=>{const field=document.getElementById('apiKey'), status=document.getElementById('keyStatus'), storageKey='hiking.publicApiKey';try{field.value=localStorage.getItem(storageKey)||'';status.textContent=field.value?'已載入本機設定':'尚未設定';}catch(e){status.textContent='瀏覽器不允許本機儲存';}document.getElementById('saveKey').onclick=()=>{try{const v=field.value.trim();if(!v){status.textContent='請先輸入金鑰';return;}localStorage.setItem(storageKey,v);status.textContent='已儲存至此瀏覽器';}catch(e){status.textContent='儲存失敗：瀏覽器限制';}};document.getElementById('clearKey').onclick=()=>{field.value='';try{localStorage.removeItem(storageKey);status.textContent='已清除本機設定';}catch(e){status.textContent='無法存取本機儲存';}};document.getElementById('toggleKey').onclick=e=>{field.type=field.type==='password'?'text':'password';e.target.textContent=field.type==='password'?'顯示':'隱藏';};})();
+  </script>
+</body>
+</html>
